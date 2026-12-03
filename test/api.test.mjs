@@ -30,9 +30,15 @@ test('full user/group/expense/settle workflow with access controls',async()=>{
     const participants=[ali,sara,usman].map(u=>({user_id:u.id}));
     const expense={description:'Hotel',amount:'9000',date:'2026-12-03',category:'Travel',payer_id:ali.id,split_mode:'equal',participants};
     assert.equal((await c(path)).members.length,3);
+    assert.equal((await b('/api/join','POST',{token:group.invite_token})).status,200);
+    assert.equal((await c(path)).members.length,3);
     assert.equal((await a(path+'/expenses','POST',{...expense,participants:[{user_id:'fake'}]})).status,400);
     assert.equal((await a(path+'/expenses','POST',{...expense,split_mode:'custom',participants:participants.map(p=>({...p,amount:'1'}))})).status,400);
     assert.equal((await a(path+'/expenses','POST',{...expense,date:'2026-02-30'})).status,400);
+    const custom={...expense,amount:'100',split_mode:'custom',participants:[{user_id:ali.id,amount:'33.34'},{user_id:sara.id,amount:'33.33'},{user_id:usman.id,amount:'33.33'}]};
+    const {id:customId}=await a(path+'/expenses','POST',custom);
+    assert.equal((await a(path)).total,10000);
+    assert.equal((await a(path+'/expenses/'+customId,'DELETE')).status,200);
     const {id:e1}=await a(path+'/expenses','POST',expense);
     const {id:e2}=await b(path+'/expenses','POST',{...expense,description:'Fuel',category:'Transport',amount:'3000',payer_id:sara.id});
     let view=await c(path);

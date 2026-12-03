@@ -75,6 +75,7 @@ export async function handleApi(req,db){
   try {
     const url=new URL(req.url), path=url.pathname, method=req.method;
     if(!['GET','HEAD'].includes(method)){
+      requireThat((req.headers.get('content-type')||'').includes('application/json'),'JSON content type required.',415);
       const origin=req.headers.get('origin');
       requireThat(!origin||origin===url.origin,'Cross-origin write denied.',403);
     }

@@ -4,7 +4,7 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const money=value=>'PKR '+(Math.abs(value)/100).toLocaleString('en-PK',{minimumFractionDigits:2,maximumFractionDigits:2});
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
 const amountString=value=>(value/100).toFixed(2);
-const asPaisa=value=>/^\d{1,9}(\.\d{1,2})?$/.test(value.trim())?Number(value.split('.')[0])*100+Number((value.split('.')[1]||'').padEnd(2,'0')):NaN;
+const asPaisa=value=>{const clean=value.trim();return /^\d{1,9}(\.\d{1,2})?$/.test(clean)?Number(clean.split('.')[0])*100+Number((clean.split('.')[1]||'').padEnd(2,'0')):NaN;};
 let user=null, groups=[], groupId=null, groupData=null, signup=false, editing=null, toastTimer, loadVersion=0;
 const initialInvite=new URLSearchParams(location.search).get('join');
 let pendingInvite=initialInvite;
@@ -58,7 +58,7 @@ function show(id){$(id).showModal();}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('newGroup').onclick=$('firstGroup').onclick=()=>{$('newGroupName').value='';show('groupDialog');};
 $('joinGroup').onclick=()=>{$('joinLink').value='';show('joinDialog');};
-$('groupForm').onsubmit=withErrors(async()=>{const result=await api('/groups','POST',{name:$('newGroupName').value});$('groupDialog').close();await loadGroups(result.id);notify('Group created.');});
+$('groupForm').onsubmit=withErrors(async e=>{e.submitter.disabled=true;try{const result=await api('/groups','POST',{name:$('newGroupName').value});$('groupDialog').close();await loadGroups(result.id);notify('Group created.');}finally{e.submitter.disabled=false;}});
 $('joinForm').onsubmit=withErrors(async()=>{let token=$('joinLink').value.trim();try{token=new URL(token).searchParams.get('join')||token;}catch{}const result=await api('/join','POST',{token});$('joinDialog').close();await loadGroups(result.id);notify('Joined group.');});
 $('refresh').onclick=withErrors(async()=>{await loadGroups(groupId);notify('Group refreshed.');});
 $('invite').onclick=withErrors(async()=>{const invite=location.origin+'/?join='+groupData.group.invite_token;
