@@ -10,6 +10,7 @@
     "start": "node scripts/build.mjs && node src/local-server.mjs",
     "test": "node --test test/*.test.mjs",
     "build": "node scripts/build.mjs",
-    "dev": "node scripts/build.mjs && node src/local-server.mjs"
+    "dev": "node scripts/build.mjs && node src/local-server.mjs",
+    "seed:demo": "node scripts/seed-demo.mjs"
   }
 }
