@@ -7,7 +7,7 @@ SplitMate tracks shared group expenses in PKR. Add expenses with equal or exact 
 ## Live URL
 Vercel deployment reported by the owner: https://webtech-assignment06-three.vercel.app
 
-Original Sites deployment target: https://splitmate-webtech-06.playfulocean16.chatgpt.site
+Original Sites deployment target: https://webtech-assignment06-three.vercel.app/?utm_source=chatgpt.com
 
 The original Sites target was registered; that registration alone did not prove a live deployment. The owner subsequently reported a successful Vercel deployment at the URL above. Follow [the Vercel setup and data migration guide](docs/05-vercel-deployment.md) for configuration and verification details, including the sample-trip runtime investigation. Independent Cloudflare Worker + D1 and local Node/SQLite remain supported.
 
