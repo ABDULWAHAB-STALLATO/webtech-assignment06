@@ -19,7 +19,17 @@ export async function verifyDatabase(db,log=()=>{}){
   const emails=['a','b','c'].map(label=>'verify-'+suffix+'-'+label+'@example.invalid');
   const password=crypto.randomUUID()+'Aa1!';
   const origin='https://splitmate-verification.invalid';
-  let handler=createVercelHandler(()=>db);
+  // Track this invocation's generated demo IDs before writes, including when a
+  // session fails after the demo batch commits. Cleanup never selects old demos.
+  const demoIds=new Set();
+  const verificationDb={...db,prepare(sql){
+    const statement=db.prepare(sql);
+    return {...statement,bind(...args){
+      if(sql==='INSERT INTO users VALUES(?,?,?,?,?)'&&/^demo-[a-f0-9]+(?:-\d+)?@example\.invalid$/.test(args[2]))demoIds.add(args[0]);
+      return statement.bind(...args);
+    }};
+  }};
+  let handler=createVercelHandler(()=>verificationDb);
   const client=()=>{
     let cookie='';
     return async(path,method='GET',data,status=200,requestOrigin=origin)=>{
@@ -48,6 +58,20 @@ export async function verifyDatabase(db,log=()=>{}){
     await c('/signup','POST',credentials(2),201);
     await a('/signup','POST',credentials(0),409);
     log('PASS: registration, duplicate-email rejection and HTTPS cookies.');
+
+    const sample=client();
+    const demo=await sample('/demo','POST',{},201);
+    const demoView=await sample('/groups/'+demo.group_id);
+    assert.equal(demoView.total,1200000);assert.equal(demoView.members.length,3);
+    assert.equal(demoView.expenses.length,2);assert.equal(demoView.payments.length,2);
+    assert.equal(demoView.expenses.flatMap(expense=>expense.splits).length,6);
+    const namedBalances=Object.fromEntries(demoView.members.map(member=>[member.name,demoView.balances[member.id]]));
+    assert.deepEqual(namedBalances,{'Ali (demo)':500000,'Sara (demo)':-100000,'Usman (demo)':-400000});
+    await a('/groups/'+demo.group_id,'GET',undefined,404);
+    handler=createVercelHandler(()=>verificationDb);
+    assert.equal((await sample('/me')).user.id,demo.user.id);
+    assert.equal((await sample('/groups/'+demo.group_id)).total,1200000);
+    log('PASS: sample trip, six splits, exact demo balances, persisted session and isolation.');
 
     const {id:gid}=await a('/groups','POST',{name:'Temporary verification '+suffix},201);
     const path='/groups/'+gid;
@@ -82,7 +106,7 @@ export async function verifyDatabase(db,log=()=>{}){
     log('PASS: expense edit/delete permissions, settlements and origin checks.');
 
     // New handler instances retain no authentication/ledger state in memory.
-    handler=createVercelHandler(()=>db);
+    handler=createVercelHandler(()=>verificationDb);
     assert.equal((await a(path)).total,9001);
     await a('/logout','POST');
     await a('/me','GET',undefined,401);
@@ -95,7 +119,7 @@ export async function verifyDatabase(db,log=()=>{}){
   try{
     // Exact random emails identify only accounts created by this run. Never
     // truncate tables or delete an existing account/group by a shared name.
-    const ids=(await all(db,'SELECT id FROM users WHERE email IN (?,?,?)',...emails)).map(user=>user.id);
+    const ids=[...new Set([...(await all(db,'SELECT id FROM users WHERE email IN (?,?,?)',...emails)).map(user=>user.id),...demoIds])];
     if(ids.length){
       const placeholders=ids.map(()=>'?').join(',');
       const ownedGroups='SELECT id FROM groups WHERE owner_id IN ('+placeholders+')';
@@ -107,6 +131,7 @@ export async function verifyDatabase(db,log=()=>{}){
       ]);
     }
     assert.equal((await one(db,'SELECT COUNT(*) AS count FROM users WHERE email IN (?,?,?)',...emails)).count,0);
+    for(const id of demoIds)assert.equal(await one(db,'SELECT id FROM users WHERE id=?',id),null);
     log('PASS: temporary verification data removed.');
   }catch{
     throw new Error('Verification cleanup could not finish. Check the database for accounts with this run prefix: verify-'+suffix+'.');
@@ -120,6 +145,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     console.log('Live database verification passed. No deployment or Git changes were made.');
   }catch(error){
     console.error('Database verification failed: '+error.message);
+    if(error.protocolDetail)console.error('Turso server rejection: '+error.protocolDetail);
     if(error.cause?.code)console.error('Network code: '+error.cause.code);
     process.exitCode=1;
   }

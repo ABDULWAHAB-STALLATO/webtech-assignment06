@@ -47,7 +47,24 @@ export function tursoDatabase(env=process.env,fetchImpl=fetch){
       body:JSON.stringify({requests:[...operation,{type:'close'}]}),
       signal:AbortSignal.timeout(15000),redirect:'error'
     });
-    if(!response.ok)throw new Error('Turso HTTP request failed ('+response.status+').');
+    if(!response.ok){
+      const error=new Error('Turso HTTP request failed ('+response.status+').');
+      // Keep the protocol rejection useful in server logs without exposing
+      // credentials, request headers, database hostnames or bound SQL values.
+      let detail;
+      try{detail=await response.text();}catch{detail='Response body unavailable.';}
+      const sensitive=[token,databaseUrl,url.hostname];
+      for(const request of operation){
+        const statements=request.batch?.steps.map(step=>step.stmt)??[request.stmt];
+        for(const statement of statements)for(const arg of statement?.args??[])if(arg.value!=null)sensitive.push(String(arg.value));
+      }
+      for(const value of sensitive.filter(Boolean).sort((a,b)=>b.length-a.length))detail=detail.replaceAll(value,'[redacted]');
+      error.protocolDetail=detail.replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,'[redacted]')
+        .replace(/[A-Za-z0-9_-]{48,}/g,'[redacted]').replace(/[\r\n\t]+/g,' ').slice(0,600);
+      error.status=response.status;
+      error.operation=operation.some(request=>request.type==='batch')?'batch':'execute';
+      throw error;
+    }
     let data;
     try{data=await response.json();}catch{throw new Error('Invalid Turso JSON response.');}
     if(!Array.isArray(data.results)||data.results.length!==operation.length+1)throw new Error('Invalid Turso response.');

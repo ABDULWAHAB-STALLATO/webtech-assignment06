@@ -13,6 +13,7 @@
     "dev": "node scripts/build.mjs && node src/local-server.mjs",
     "seed:demo": "node scripts/seed-demo.mjs",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate-turso.mjs",
-    "db:verify": "node --env-file-if-exists=.env.local scripts/verify-turso.mjs"
+    "db:verify": "node --env-file-if-exists=.env.local scripts/verify-turso.mjs",
+    "db:diagnose": "node --env-file-if-exists=.env.local scripts/diagnose-turso.mjs"
   }
 }

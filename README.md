@@ -5,9 +5,11 @@ DI-322 Web Technologies • Assignment 06 • Abdul Wahab
 SplitMate tracks shared group expenses in PKR. Add expenses with equal or exact custom splits, calculate group balances, suggest the true minimum number of payments (up to 12 members), record settlements, and filter/edit/delete history.
 
 ## Live URL
+Vercel deployment reported by the owner: https://webtech-assignment06-three.vercel.app
+
 Original Sites deployment target: https://splitmate-webtech-06.playfulocean16.chatgpt.site
 
-This target was registered for public deployment. Registration alone is not proof the live deployment has succeeded; see the deployment result accompanying the submission. Vercel + persistent Turso deployment is now configured in this checkout, with no new live URL claimed. Follow [the Vercel setup and data migration guide](docs/05-vercel-deployment.md). Independent Cloudflare Worker + D1 and local Node/SQLite remain supported.
+The original Sites target was registered; that registration alone did not prove a live deployment. The owner subsequently reported a successful Vercel deployment at the URL above. Follow [the Vercel setup and data migration guide](docs/05-vercel-deployment.md) for configuration and verification details, including the sample-trip runtime investigation. Independent Cloudflare Worker + D1 and local Node/SQLite remain supported.
 
 ## Features
 - Signup, login and logout; salted password hashes and server sessions.
@@ -42,9 +44,11 @@ These are deliberately public example credentials, not real credentials or secre
 npm test
 npm run build
 ```
-19 passing test blocks cover money parsing, exact/equal split, remainder, minimum transfers, settlements, multi-account invite flows, authorization, editing/deletion, input validation and login/logout. The complete workflow runs on both local SQLite and the Vercel handler with a SQLite-backed Turso protocol fixture. Additional checks cover migrations, transaction rollback, foreign keys, the 12-member trigger, safe configuration errors, persistence across new handlers/connections, and the optional live-verification runner's cleanup preserving existing data. These are local tests, not a live Turso/Vercel deployment verification. The original local browser QA checked the sample dashboard, custom split rejection/acceptance, settle-up and category filter; no new visual changes were made.
+23 passing test blocks cover money parsing, exact/equal split, remainder, minimum transfers, settlements, multi-account invite flows, authorization, editing/deletion, input validation and login/logout. The complete workflow runs on both local SQLite and the Vercel handler with a SQLite-backed Turso protocol fixture. Additional checks cover migrations, transaction rollback, foreign keys, the 12-member trigger, safe configuration errors, persistence across new handlers/connections, and the optional live-verification runner's cleanup preserving existing data. Dedicated demo regressions check the complete sample ledger/session, JSON errors on a rejected HTTP batch, rollback on a failed split insert, and cleanup after a session failure following a committed demo batch. These are local tests, not a live Vercel deployment verification. The original local browser QA checked the sample dashboard, custom split rejection/acceptance, settle-up and category filter; no new visual changes were made.
 
 After initializing/importing Turso, explicitly run `npm run db:verify` to exercise registration, login, sharing, splits and persisted ledger reads against that database. It creates unique fictional accounts and removes this run's generated data afterward. This command is separate from `npm test` and is never run automatically during builds.
+
+The verifier now also creates the actual three-member sample trip, checks six splits, exact balances, its persisted session and isolation, and removes only that run's generated demo records. The owner supplied a successful live run including all these checks during the sample-trip investigation. `npm run db:diagnose` makes read-only v2/v3 protocol probes and prints sanitized statuses/errors. Database success in PowerShell does not establish that Vercel uses the same deployment/environment configuration.
 
 On 4 December 2026, the user confirmed that the live Turso migration and all documented database verification checks passed in their own PowerShell terminal. This is separate from the assistant's local test results and earlier restricted-network failures; deployment and browser checks on the Vercel domain are still required.
 

@@ -102,6 +102,14 @@ test('invalid or missing cloud configuration fails closed without disclosing cre
 test('database HTTP, protocol and SQL errors are rejected; batches cannot mix databases',async()=>{
   const unavailable=tursoDatabase(fixtureEnv,async()=>new Response('secret must never be exposed',{status:401}));
   await assert.rejects(unavailable.prepare('SELECT 1').all(),error=>error.message==='Turso HTTP request failed (401).');
+  const rejected=tursoDatabase(fixtureEnv,async()=>new Response('Rejected '+fixtureEnv.TURSO_AUTH_TOKEN+' at splitmate.example.test for private-bound-value',{status:400}));
+  await assert.rejects(rejected.prepare('SELECT ?').bind('private-bound-value').all(),error=>{
+    assert.equal(error.status,400);assert.equal(error.operation,'execute');
+    assert.ok(!error.protocolDetail.includes(fixtureEnv.TURSO_AUTH_TOKEN));
+    assert.ok(!error.protocolDetail.includes('splitmate.example.test'));
+    assert.ok(!error.protocolDetail.includes('private-bound-value'));
+    assert.ok(error.protocolDetail.includes('[redacted]'));return true;
+  });
   const broken=tursoDatabase(fixtureEnv,async()=>Response.json({}));
   await assert.rejects(broken.prepare('SELECT 1').all(),/Invalid Turso response/);
   const invalidJson=tursoDatabase(fixtureEnv,async()=>new Response('secret response body'));
@@ -128,10 +136,41 @@ test('opt-in live verification runner exercises the workflow and preserves pre-e
   try{
     await migrate(db);
     await run(db,'INSERT INTO users VALUES(?,?,?,?,?)','existing','Existing user','existing@example.test','salt','hash');
+    await run(db,'INSERT INTO users VALUES(?,?,?,?,?)','old-demo','Ali (demo)','demo-0000000000000000@example.invalid','salt','hash');
+    await run(db,'INSERT INTO groups VALUES(?,?,?,?)','original-group','Original group','existing','original-invite');
+    await run(db,'INSERT INTO members VALUES(?,?,?)','original-group','existing',123);
+    await run(db,'INSERT INTO expenses VALUES(?,?,?,?,?,?,?,?,?)','original-expense','original-group','existing','existing',100,'Original expense','2026-12-04','Food','equal');
+    await run(db,'INSERT INTO splits VALUES(?,?,?)','original-expense','existing',100);
     await verifyDatabase(db);
-    assert.deepEqual((await all(db,'SELECT id FROM users')).map(user=>user.id),['existing']);
-    for(const table of ['groups','members','expenses','splits','settlements','sessions']){
+    assert.deepEqual((await all(db,'SELECT id FROM users ORDER BY id')).map(user=>user.id),['existing','old-demo']);
+    assert.equal((await one(db,'SELECT description FROM expenses WHERE id=?','original-expense')).description,'Original expense');
+    for(const table of ['groups','members','expenses','splits']){
+      assert.equal((await one(db,'SELECT COUNT(*) AS count FROM '+table)).count,1);
+    }
+    for(const table of ['settlements','sessions']){
       assert.equal((await one(db,'SELECT COUNT(*) AS count FROM '+table)).count,0);
     }
+  }finally{fixture.close();}
+});
+
+test('live verification cleans its demo even if session creation fails after the demo batch commits',async t=>{
+  const fixture=tursoFixture(),db=tursoDatabase(fixtureEnv,fixture.fetch),demoIds=new Set();
+  const failingDb={...db,prepare(sql){
+    const statement=db.prepare(sql);
+    return {...statement,bind(...args){
+      if(sql==='INSERT INTO users VALUES(?,?,?,?,?)'&&args[2].startsWith('demo-'))demoIds.add(args[0]);
+      const bound=statement.bind(...args);
+      if(sql.startsWith('INSERT INTO sessions(')&&demoIds.has(args[1]))return {...bound,async run(){throw new Error('Injected demo session failure.');}};
+      return bound;
+    }};
+  }};
+  t.mock.method(console,'error',()=>{});
+  try{
+    await migrate(db);
+    await run(db,'INSERT INTO users VALUES(?,?,?,?,?)','existing','Existing user','existing@example.test','salt','hash');
+    await assert.rejects(verifyDatabase(failingDb),/POST \/demo returned an unexpected status/);
+    assert.equal(demoIds.size,3);
+    assert.deepEqual((await all(db,'SELECT id FROM users')).map(user=>user.id),['existing']);
+    for(const table of ['groups','members','expenses','splits','settlements','sessions'])assert.equal((await one(db,'SELECT COUNT(*) AS count FROM '+table)).count,0);
   }finally{fixture.close();}
 });

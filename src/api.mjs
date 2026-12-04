@@ -97,7 +97,7 @@ export async function handleApi(req,db){
       requireThat(user&&safeEqual(calculated,user.password_hash),'Incorrect email or password.',401);
       return json({user:{id:user.id,name:user.name,email:user.email}},200,{'Set-Cookie':await newSession(req,db,user.id)});
     }
-    if(path==='/api/demo'&&method==='POST')return demo(req,db);
+    if(path==='/api/demo'&&method==='POST')return await demo(req,db);
     if(path==='/api/logout'&&method==='POST'){
       const token=getToken(req);if(token)await run(db,'DELETE FROM sessions WHERE token_hash=?',await sha256(token));
       return json({ok:true},200,{'Set-Cookie':sessionCookie(req)});
