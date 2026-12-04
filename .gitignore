@@ -4,5 +4,8 @@
 data/
 dist/
 node_modules/
+.vercel/
+.wrangler/
+*.sql.dump
 *.sqlite*
 .DS_Store

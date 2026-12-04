@@ -4,13 +4,15 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.13"
+    "node": "22.x"
   },
   "scripts": {
     "start": "node scripts/build.mjs && node src/local-server.mjs",
     "test": "node --test test/*.test.mjs",
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs && node src/local-server.mjs",
-    "seed:demo": "node scripts/seed-demo.mjs"
+    "seed:demo": "node scripts/seed-demo.mjs",
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate-turso.mjs",
+    "db:verify": "node --env-file-if-exists=.env.local scripts/verify-turso.mjs"
   }
 }

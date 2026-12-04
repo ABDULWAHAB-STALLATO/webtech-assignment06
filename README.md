@@ -5,9 +5,9 @@ DI-322 Web Technologies • Assignment 06 • Abdul Wahab
 SplitMate tracks shared group expenses in PKR. Add expenses with equal or exact custom splits, calculate group balances, suggest the true minimum number of payments (up to 12 members), record settlements, and filter/edit/delete history.
 
 ## Live URL
-Deployment target: https://splitmate-webtech-06.playfulocean16.chatgpt.site
+Original Sites deployment target: https://splitmate-webtech-06.playfulocean16.chatgpt.site
 
-This target is registered for public deployment. Registration alone is not proof the live deployment has succeeded; see the deployment result accompanying the submission. The code also supports independent Cloudflare Worker + D1 deployment or local Node/SQLite.
+This target was registered for public deployment. Registration alone is not proof the live deployment has succeeded; see the deployment result accompanying the submission. Vercel + persistent Turso deployment is now configured in this checkout, with no new live URL claimed. Follow [the Vercel setup and data migration guide](docs/05-vercel-deployment.md). Independent Cloudflare Worker + D1 and local Node/SQLite remain supported.
 
 ## Features
 - Signup, login and logout; salted password hashes and server sessions.
@@ -18,7 +18,7 @@ This target is registered for public deployment. Registration alone is not proof
 - Responsive design, category spending chart and CSV export.
 
 ## Tech stack
-Plain HTML/CSS/JS; JavaScript HTTP/Worker API; SQLite locally or Cloudflare D1 in hosting. Node.js 22.13+ (24 recommended), npm and Git. No npm dependencies, API keys or external paid services are required to run locally. The code and hosting configuration can be used with free Cloudflare account tiers, subject to quotas and actual account terms. The actual AI tool was ChatGPT Work, not an independently verified free-tier session.
+Plain HTML/CSS/JS; JavaScript HTTP/Worker API; SQLite locally, Cloudflare D1 on Workers, or remote Turso/libSQL on Vercel. Use the latest Node.js 22.x (minimum 22.13 for local SQLite); the Vercel runtime is pinned to 22.x. No npm dependencies, API keys or external services are required to run locally. Turso uses Node's built-in fetch with its documented SQL-over-HTTP protocol; cloud deployment requires a database URL and private token. The actual AI tool was ChatGPT Work, not an independently verified free-tier session.
 
 ## Local setup
 ```bash
@@ -42,7 +42,14 @@ These are deliberately public example credentials, not real credentials or secre
 npm test
 npm run build
 ```
-11 passing test blocks cover money parsing, exact/equal split, remainder, minimum transfers, settlements, three real test-account flows with invite links, authorization, editing/deletion, input validation and login/logout. Local browser QA checked the sample dashboard, custom split rejection/acceptance, settle-up and category filter.
+19 passing test blocks cover money parsing, exact/equal split, remainder, minimum transfers, settlements, multi-account invite flows, authorization, editing/deletion, input validation and login/logout. The complete workflow runs on both local SQLite and the Vercel handler with a SQLite-backed Turso protocol fixture. Additional checks cover migrations, transaction rollback, foreign keys, the 12-member trigger, safe configuration errors, persistence across new handlers/connections, and the optional live-verification runner's cleanup preserving existing data. These are local tests, not a live Turso/Vercel deployment verification. The original local browser QA checked the sample dashboard, custom split rejection/acceptance, settle-up and category filter; no new visual changes were made.
+
+After initializing/importing Turso, explicitly run `npm run db:verify` to exercise registration, login, sharing, splits and persisted ledger reads against that database. It creates unique fictional accounts and removes this run's generated data afterward. This command is separate from `npm test` and is never run automatically during builds.
+
+On 4 December 2026, the user confirmed that the live Turso migration and all documented database verification checks passed in their own PowerShell terminal. This is separate from the assistant's local test results and earlier restricted-network failures; deployment and browser checks on the Vercel domain are still required.
+
+## Deployment on Vercel from GitHub
+Use **Other** as the framework, repository root as the Root Directory, `npm run build` as the Build Command, `dist/client` as the Output Directory and Node.js **22.x**. `vercel.json` supplies routing and security headers. Set server-only `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`; initialize a fresh database with `npm run db:migrate` using an ignored `.env.local`. Migrations do not run during builds. See [the complete setup guide](docs/05-vercel-deployment.md) before importing existing D1 data or deploying. Review and approve local changes before any commit or push.
 
 ## Deployment on a separate Cloudflare account (optional)
 The project contains a Worker ES module build and D1 SQL migration. If using free Cloudflare tooling rather than the registered Sites deployment:
@@ -55,10 +62,11 @@ Do not commit secrets, tokens or private account credentials.
 
 ## Repository
 - `public/` — interface assets
-- `src/` — money logic, auth, data adapter, HTTP API and local server
+- `src/` — money logic, auth, database adapters, shared HTTP API and local/Vercel handlers
+- `api/` and `vercel.json` — Vercel function and routing configuration
 - `drizzle/` — SQL migration and journal
 - `test/` — Node test runner
-- `scripts/` — Worker build and demo seed
+- `scripts/` — static/Worker build, explicit Turso schema setup and demo seed
 - `docs/01-approach.md`, `docs/02-plan.md`, `docs/03-ai-log.md`, `docs/04-reflection.md` — required process documents
 
 The ZIP preserves genuine Git development commits. Repository name required by the brief: **webtech-assignment06**, visibility **private**, instructor collaborator **syedrizwan-ali**. GitHub upload, acceptance of collaborator invitation and form submission are separate from a local Git repository or a hosting link.

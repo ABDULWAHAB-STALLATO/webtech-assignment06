@@ -96,3 +96,7 @@ Use Node's built-in test runner and an in-memory database for API integration; i
 - Added two stretch features only after the core API and tests: category chart and filtered CSV export. Omitted OCR, notifications and percentage splits to protect MVP scope.
 - Initial preview startup used port 3000 while the preview expected 4173; changed the Node server to honor CLI host/port options.
 - Manual browser QA covered desktop layout, example balances, invalid/valid custom split, payment recording and category filtering. Mobile CSS is included, but the preview environment did not provide a verified mobile viewport; independent mobile testing remains.
+
+## Additional deployment request — 4 December 2026 (PKT)
+- The user requested GitHub-to-Vercel deployment compatibility while retaining the existing application and assignment records. Added a thin Node function, static build output and a persistent Turso/libSQL adapter; original UI, money/auth/API logic, schema and Cloudflare/local support remain unchanged.
+- Added explicit schema setup, private environment-variable guidance and local adapter/persistence tests. Detailed remaining account setup and D1 transfer steps are in `docs/05-vercel-deployment.md`. Cloud deployment and data transfer are not claimed as completed. Changes remain uncommitted and unpushed pending user approval.

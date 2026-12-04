@@ -2,14 +2,28 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {localDatabase} from '../src/local-db.mjs';
 import {handleApi} from '../src/api.mjs';
+import {tursoDatabase} from '../src/turso-db.mjs';
+import {migrate} from '../src/migrate.mjs';
+import {createVercelHandler} from '../src/vercel.mjs';
+import {tursoFixture,fixtureEnv} from './support/turso-fixture.mjs';
 
-test('full user/group/expense/settle workflow with access controls',async()=>{
-  const db=localDatabase();
+for(const backend of ['local SQLite','Vercel/Turso protocol fixture']){
+test('full user/group/expense/settle workflow with access controls: '+backend,async()=>{
+  const fixture=backend==='local SQLite'?null:tursoFixture();
+  const db=fixture?tursoDatabase(fixtureEnv,fixture.fetch):localDatabase();
+  if(fixture)await migrate(db);
+  const handler=fixture?createVercelHandler(()=>db):request=>handleApi(request,db);
+  const origin=fixture?'https://splitmate.example.test':'http://localhost';
   const makeClient=()=>{
     let cookie='';
-    return async(path,method='GET',data,origin='http://localhost')=>{
-      const r=await handleApi(new Request('http://localhost'+path,{method,headers:{cookie,'content-type':'application/json',origin},...(data===undefined?{}:{body:JSON.stringify(data)})}),db);
-      if(r.headers.has('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];
+    return async(path,method='GET',data,requestOrigin=origin)=>{
+      const r=await handler(new Request(origin+path,{method,headers:{cookie,'content-type':'application/json',origin:requestOrigin},...(data===undefined?{}:{body:JSON.stringify(data)})}));
+      if(r.headers.has('set-cookie')){
+        const header=r.headers.get('set-cookie');
+        assert.match(header,/HttpOnly; SameSite=Lax/);
+        if(fixture)assert.match(header,/; Secure$/);
+        cookie=header.split(';')[0];
+      }
       return {status:r.status,...await r.json()};
     };
   };
@@ -63,5 +77,6 @@ test('full user/group/expense/settle workflow with access controls',async()=>{
     const {group_id}=await demo('/api/demo','POST',{});
     assert.equal((await demo('/api/groups/'+group_id)).payments.length,2);
     assert.equal((await a('/api/groups/'+group_id)).status,404);
-  } finally {db.close();}
+  } finally {if(fixture)fixture.close();else db.close();}
 });
+}
